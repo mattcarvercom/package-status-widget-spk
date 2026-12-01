@@ -1,7 +1,7 @@
 // Package Status widget for the DSM desktop widget box: tells you when a package is stopped. A stopped package (Tailscale, a backup
 // tool) is easy to miss, because Package Center shows it only when you go and look. The card is quiet while everything runs and
 // lists only what is not running. The data comes from Package Center's own web API in the signed-in session
-// (SYNO.Core.Package list), once a minute and only while the tab is visible, so there is no service and no extra login. Like Package
+// (SYNO.Core.Package list, and Package.Server list for the updates, every 15 minutes), once a minute and only while the tab is visible, so there is no service and no extra login. Like Package
 // Center, it is for administrators. It only reads: nothing here starts, stops or changes a package.
 // DSM's widget box is not a documented API: if something in it changes, the widget shows nothing, never an error.
 (function () {
@@ -31,10 +31,35 @@
         return out;
     };
 
-    // Package Center's list to what the card shows
-    PW.summarize = function (packages, prefs) {
-        prefs = PW.prefs(prefs);
-        var out = {total: 0, running: 0, stopped: 0, problems: 0, attention: [], quiet: [], rows: [], names: []};
+    // "5.0.45-0" and the like: the numbers of the version, then the build after the dash. Package Center's own order; null when
+    // it cannot be read, and then nothing is said about an update.
+    PW.versionKey = function (v) {
+        var m = /^(\d+(?:\.\d+)*)(?:-(\d+))?$/.exec(String(v || "").trim());
+        return m ? m[1].split(".").map(Number).concat([-1, Number(m[2] || 0)]) : null;
+    };
+    PW.newer = function (offered, installed) {
+        var a = PW.versionKey(offered), b = PW.versionKey(installed);
+        if (!a || !b) { return false; }
+        for (var i = 0; i < Math.max(a.length, b.length); i++) {
+            var x = i < a.length ? a[i] : 0, y = i < b.length ? b[i] : 0;
+            if (x !== y) { return x > y; }
+        }
+        return false;
+    };
+    // id -> the newest version any of Package Center's sources (Synology's and the ones added in Package Center > Settings)
+    // offers; only what is newer than the installed one counts
+    PW.offered = function (serverPackages) {
+        var best = {};
+        (serverPackages || []).forEach(function (sp) {
+            if (sp && sp.id && sp.version && (!best[sp.id] || PW.newer(sp.version, best[sp.id]))) { best[sp.id] = String(sp.version); }
+        });
+        return best;
+    };
+
+    // Package Center's list (and what its sources offer) to what the card shows
+    PW.summarize = function (packages, prefs, offered) {
+        prefs = PW.prefs(prefs); offered = offered || {};
+        var out = {total: 0, running: 0, stopped: 0, problems: 0, updates: 0, attention: [], updateRows: [], quiet: [], rows: [], names: []};
         (packages || []).forEach(function (p) {
             if (!p || !p.id) { return; }
             var kind = PW.classify(p), name = String(p.name || p.id);
@@ -43,15 +68,17 @@
             var row = {id: String(p.id), name: name, kind: kind, label: PW.label(p), version: String(p.version || "")};
             if (prefs.muted.indexOf(p.id) >= 0) { if (kind !== "running") { row.muted = true; out.quiet.push(row); } return; }
             out.total++;
-            if (kind === "running") { out.running++; return; }
+            if (offered[p.id] && PW.newer(offered[p.id], p.version)) { row.update = offered[p.id]; out.updates++; }
+            if (kind === "running") { out.running++; if (row.update) { out.updateRows.push(row); } return; }
             if (kind === "stopped") { out.stopped++; } else { out.problems++; }
-            out.attention.push(row);
+            out.attention.push(row);   // a stopped package with an update is listed here, once, with its update noted
         });
         var rank = {problem: 0, stopped: 1};
         out.names.sort(function (a, b) { return a.name.localeCompare(b.name); });
         out.attention.sort(function (a, b) { return rank[a.kind] - rank[b.kind] || a.name.localeCompare(b.name); });
         out.quiet.sort(function (a, b) { return a.name.localeCompare(b.name); });
-        out.rows = out.attention.concat(out.quiet).slice(0, PW.ROWS);
+        out.updateRows.sort(function (a, b) { return a.name.localeCompare(b.name); });
+        out.rows = out.attention.concat(out.updateRows, out.quiet).slice(0, PW.ROWS);
         out.tone = out.problems ? "bad" : (out.stopped ? "warn" : "ok");
         return out;
     };
@@ -62,22 +89,46 @@
     };
     // the collapsed (half-height) card has room for one line: the headline, and who it is about
     PW.compact = function (s) {
-        if (!s.attention.length) { return PW.headline(s); }
-        return PW.headline(s) + ": " + s.attention.map(function (r) { return r.name; }).join(", ");
+        var text = s.attention.length ? PW.headline(s) + ": " + s.attention.map(function (r) { return r.name; }).join(", ") : PW.headline(s);
+        var up = PW.updateText(s);
+        return up ? text + " " + up : text;
+    };
+    // the blue note beside the headline: an update is not a problem, so the status color stays as it is
+    PW.updateText = function (s) {
+        if (!s || !s.updates) { return ""; }
+        var one = s.updateRows.length + s.attention.filter(function (r) { return r.update; }).length === 1 && s.updates === 1;
+        var name = one ? (s.updateRows[0] || s.attention.filter(function (r) { return r.update; })[0]).name : "";
+        return "\u2191 " + (name ? name : s.updates + " updates");
     };
     PW.detail = function (r) {
-        return r.name + " - " + r.label + (r.muted ? " (muted)" : "") + (r.version ? " - " + r.version : "");
+        return r.name + " - " + (r.update && r.kind === "running" ? "update available" : r.label) + (r.muted ? " (muted)" : "") +
+            (r.version ? " - " + r.version : "") + (r.update ? " \u2192 " + r.update : "");
     };
 
     // ---- reading Package Center ------------------------------------------------------------------------------------------
-    PW.load = function (prefs) {
-        var body = new URLSearchParams({api: "SYNO.Core.Package", method: "list", version: "1", additional: JSON.stringify(["status"])});
+    function api(name, method, version, extra) {
+        var body = new URLSearchParams(Object.assign({api: name, method: method, version: version}, extra || {}));
         return fetch("/webapi/entry.cgi", {
             method: "POST", credentials: "same-origin",
             headers: {"X-SYNO-TOKEN": _S("SynoToken"), "Content-Type": "application/x-www-form-urlencoded"}, body: body
         }).then(function (r) { return r.json(); }).then(function (j) {
-            if (!j || j.success !== true) { throw new Error("SYNO.Core.Package list failed"); }
-            return PW.summarize((j.data || {}).packages, prefs);
+            if (!j || j.success !== true) { throw new Error(name + " " + method + " failed"); }
+            return j.data || {};
+        });
+    }
+    // What the sources offer is about 350 KB and changes rarely, so it is asked for every 15 minutes, not every minute; the last
+    // answer is kept in between, and when a call fails the card simply shows no update rather than an error.
+    PW.OFFER_EVERY = 15 * 60 * 1000;
+    PW.offer = function (now) {
+        if (PW.offerAt && now - PW.offerAt < PW.OFFER_EVERY) { return Promise.resolve(PW.offerCache || {}); }
+        return api("SYNO.Core.Package.Server", "list", "2", {blforcereload: "false", blloadothers: "true"}).then(function (d) {
+            PW.offerCache = PW.offered(d.packages); PW.offerAt = now;
+            return PW.offerCache;
+        }).catch(function () { return PW.offerCache || {}; });
+    };
+    PW.load = function (prefs) {
+        return Promise.all([api("SYNO.Core.Package", "list", "1", {additional: JSON.stringify(["status"])}), PW.offer(Date.now())]).then(function (got) {
+            return PW.summarize(got[0].packages, prefs, got[1]);
         });
     };
 
@@ -88,6 +139,7 @@
         ok: {bg: "rgba(58,197,105,.14)", fg: "#1d7a45", dot: "#3ac569"}
     };
     PW.TONES = TONES;
+    var UPDATE = "#2f7de1";
     function esc(t) { return String(t).replace(/[&<>"']/g, function (ch) { return {"&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"}[ch]; }); }
     var ROW = "display:flex;align-items:center;gap:8px;height:22px;font-size:12px;white-space:nowrap;";
     var GEAR = "<span data-act=\"settings\" ext:qtip=\"Customize Widget\" style=\"flex:none;margin-left:auto;padding:0 2px;font-size:15px;opacity:.7;cursor:pointer;\">&#9881;</span>";
@@ -97,20 +149,23 @@
         if (error) { return "<div style=\"" + head + "background:rgba(128,128,128,.14);\"" + OPEN + ">" + esc(error) + "</div>"; }
         if (!s) { return "<div style=\"" + head + "cursor:default;\"></div>"; }
         var t = TONES[s.tone];
-        var text = compact ? PW.compact(s) : PW.headline(s);
+        var text = compact ? PW.compact(s) : PW.headline(s), up = compact ? "" : PW.updateText(s);
         var html = "<div style=\"" + head + "background:" + t.bg + ";color:" + t.fg + ";\">" +
             "<span" + OPEN + " style=\"flex:none;width:9px;height:9px;border-radius:50%;background:" + t.dot + ";\"></span>" +
-            "<b" + OPEN + " style=\"min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;\">" + esc(text) + "</b>" + GEAR + "</div>";
+            "<b" + OPEN + " style=\"min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;\">" + esc(text) + "</b>" +
+            (up ? "<span ext:qtip=\"Package updates available in Package Center\" style=\"flex:none;color:" + UPDATE + ";font-weight:bold;\">" + esc(up) + "</span>" : "") + GEAR + "</div>";
         if (compact) { return html; }
-        if (!s.rows.length) {
+        if (!s.rows.length && !s.updates) {
             return html + "<div style=\"margin-top:14px;text-align:center;font-size:12px;opacity:.6;\">Nothing is stopped.</div>";
         }
         return html + "<div style=\"margin-top:6px;\">" + s.rows.map(function (r) {
-            var rt = r.kind === "problem" ? TONES.bad : TONES.warn;
+            var rt = r.kind === "problem" ? TONES.bad : (r.kind === "running" ? TONES.ok : TONES.warn);
+            var arrow = r.update ? "<span style=\"flex:none;color:" + UPDATE + ";font-weight:bold;\">&#8593;</span>" : "";
+            var tail = r.kind === "running" ? "<span style=\"flex:none;color:" + UPDATE + ";\">" + esc(r.version + " \u2192 " + r.update) + "</span>"
+                : "<span style=\"flex:none;color:" + (r.muted ? "inherit" : rt.fg) + ";\">" + esc(r.muted ? r.label + ", muted" : r.label) + "</span>";
             return "<div ext:qtip=\"" + esc(PW.detail(r)) + "\" style=\"" + ROW + (r.muted ? "opacity:.55;" : "") + "\">" +
-                "<span style=\"flex:none;width:7px;height:7px;border-radius:50%;background:" + (r.muted ? "#8a8a8a" : rt.dot) + ";\"></span>" +
-                "<span style=\"flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;\">" + esc(r.name) + "</span>" +
-                "<span style=\"flex:none;color:" + (r.muted ? "inherit" : rt.fg) + ";\">" + esc(r.muted ? r.label + ", muted" : r.label) + "</span></div>";
+                "<span style=\"flex:none;width:7px;height:7px;border-radius:50%;background:" + (r.muted ? "#8a8a8a" : rt.dot) + ";\"></span>" + arrow +
+                "<span style=\"flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;\">" + esc(r.name) + "</span>" + tail + "</div>";
         }).join("") + "</div>";
     };
 

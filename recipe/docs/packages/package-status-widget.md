@@ -16,6 +16,7 @@ A widget for the DSM widget box (the panel on the right of the desktop) that tel
 Add it with the **+** button in the widget box.
 
 - **Quiet while everything runs:** "All 22 running" in green, and nothing else on the card.
+- **Package updates:** when any of Package Center's sources (Synology's and the ones you added under Package Center > Settings) offers a newer version of an installed package, a blue note ("↑ Arc Control", or "↑ 2 updates") appears beside the headline, and the package is listed as a row with its installed and offered version. It is a note, not a problem: the status color does not change, and a muted or hidden package is left out. The offers are asked for every 15 minutes, not every minute.
 - **When something stops:** the card turns amber ("1 stopped") or red ("1 with a problem" for a package in any other bad state) and lists only the packages that are not running, with their status.
 - **Collapsed (half-height) card:** one line, such as "1 stopped: Tailscale". Minimized, the taskbar button carries the same colored dot and tooltip.
 - Hover a row for its status and version; click the card to open Package Center.

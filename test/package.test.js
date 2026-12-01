@@ -84,8 +84,28 @@ test('settings: a table with Package, Mute and Hide, sticky header, hover text; 
 
 test('only Package Center is read, once a minute; nothing is fetched from outside DSM; nothing is started or stopped; no service', () => {
   const js = read('package-widget.js'), { defs } = load();
-  assert.doesNotMatch(js, /https?:\/\/|cdn\./i); assert.match(js, /\/webapi\/entry\.cgi/); assert.match(js, /api: "SYNO\.Core\.Package", method: "list"/);
+  assert.doesNotMatch(js, /https?:\/\/|cdn\./i); assert.match(js, /\/webapi\/entry\.cgi/); assert.match(js, /api\("SYNO\.Core\.Package", "list"/); assert.match(js, /api\("SYNO\.Core\.Package\.Server", "list"/);
   assert.doesNotMatch(js, /Package\.Control|method: "(start|stop)"/, 'read-only');
   assert.equal(defs['SYNO.SDS.PackageWidget.Widget'].POLL, 60000);
   assert.match(fs.readFileSync(path.join(APP, '..', '..', 'Makefile'), 'utf8'), /STARTABLE = no/);
+});
+
+test('package updates: what Package Center\'s sources offer, newer than installed, noted in blue and listed by name without changing the status color', () => {
+  const { PW } = load(), J = JSON.stringify;
+  assert.ok(PW.newer('5.0.45-0', '5.0.44-0')); assert.ok(PW.newer('5.0.10-0', '5.0.9-0')); assert.ok(PW.newer('1.2.0-5', '1.2.0-4')); assert.ok(PW.newer('2.0', '1.9.9-999'));
+  assert.ok(!PW.newer('5.0.44-0', '5.0.44-0')); assert.ok(!PW.newer('5.0.43-9', '5.0.44-0')); assert.ok(!PW.newer('weird', '1.0')); assert.ok(!PW.newer('1.0', undefined));
+  assert.equal(J(PW.offered([{ id: 'a', version: '1.0-1' }, { id: 'a', version: '1.1-1' }, { id: 'b', version: '2.0-1' }, { id: 'a', version: '1.0-9' }, null, { id: 'c' }])), J({ a: '1.1-1', b: '2.0-1' }), 'the newest of every source');
+  const list = [pkg('arc-control', 'running', 'Arc Control', '5.0.44-0'), pkg('FileStation', 'running', 'File Station', '1.4.4-2221'), pkg('wetty', 'running', 'WeTTY', '4.2.1-2'), pkg('Tailscale', 'stop', 'Tailscale', '1.58.2-7')];
+  const offered = { 'arc-control': '5.0.45-0', FileStation: '1.4.4-2221', Tailscale: '1.60-1' };
+  const s = PW.summarize(list.slice(0, 3), undefined, offered);
+  assert.equal(s.updates, 1); assert.equal(s.tone, 'ok', 'an update is not a problem'); assert.equal(PW.headline(s), 'All 3 running'); assert.equal(PW.updateText(s), '↑ Arc Control');
+  assert.equal(s.rows.length, 1); assert.equal(s.rows[0].id, 'arc-control'); assert.equal(s.rows[0].update, '5.0.45-0');
+  assert.match(PW.detail(s.rows[0]), /update available.*5\.0\.44-0 → 5\.0\.45-0/);
+  const html = PW.render(s, false); assert.match(html, /↑ Arc Control/); assert.match(html, /5\.0\.44-0 → 5\.0\.45-0/); assert.ok(!html.includes('Nothing is stopped'));
+  assert.match(PW.compact(s), /^All 3 running ↑ Arc Control$/);
+  assert.ok(PW.render(PW.summarize(list.slice(1, 3), undefined, offered), false).includes('Nothing is stopped'), 'no update, nothing stopped: the quiet card');
+  const two = PW.summarize(list, undefined, { 'arc-control': '5.0.45-0', wetty: '4.3-1' }); assert.equal(two.updates, 2); assert.equal(PW.updateText(two), '↑ 2 updates');
+  const stopped = PW.summarize(list, undefined, offered); assert.equal(stopped.tone, 'warn'); assert.equal(stopped.updates, 2); assert.equal(stopped.rows[0].id, 'Tailscale', 'stopped first'); assert.equal(stopped.rows[0].update, '1.60-1');
+  assert.equal(PW.summarize(list.slice(0, 1), { muted: ['arc-control'] }, offered).updates, 0, 'muted is not counted'); assert.equal(PW.summarize(list.slice(0, 1), { hidden: ['arc-control'] }, offered).updates, 0, 'hidden is not counted');
+  assert.equal(PW.summarize(list.slice(0, 1), undefined, undefined).updates, 0, 'no offer data: no updates and no error');
 });
