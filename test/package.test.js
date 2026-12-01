@@ -98,11 +98,11 @@ test('package updates: what Package Center\'s sources offer, newer than installe
   const list = [pkg('arc-control', 'running', 'Arc Control', '5.0.44-0'), pkg('FileStation', 'running', 'File Station', '1.4.4-2221'), pkg('wetty', 'running', 'WeTTY', '4.2.1-2'), pkg('Tailscale', 'stop', 'Tailscale', '1.58.2-7')];
   const offered = { 'arc-control': '5.0.45-0', FileStation: '1.4.4-2221', Tailscale: '1.60-1' };
   const s = PW.summarize(list.slice(0, 3), undefined, offered);
-  assert.equal(s.updates, 1); assert.equal(s.tone, 'ok', 'an update is not a problem'); assert.equal(PW.headline(s), 'All 3 running'); assert.equal(PW.updateText(s), '↑ Arc Control');
+  assert.equal(s.updates, 1); assert.equal(s.tone, 'ok', 'an update is not a problem'); assert.equal(PW.headline(s), 'All 3 running'); assert.equal(PW.updateText(s), '↑ 1 update');
   assert.equal(s.rows.length, 1); assert.equal(s.rows[0].id, 'arc-control'); assert.equal(s.rows[0].update, '5.0.45-0');
   assert.match(PW.detail(s.rows[0]), /update available.*5\.0\.44-0 → 5\.0\.45-0/);
-  const html = PW.render(s, false); assert.match(html, /↑ Arc Control/); assert.match(html, /5\.0\.44-0 → 5\.0\.45-0/); assert.ok(!html.includes('Nothing is stopped'));
-  assert.match(PW.compact(s), /^All 3 running ↑ Arc Control$/);
+  const html = PW.render(s, false); assert.match(html, /↑ 1 update/); assert.match(html, /Arc Control/); assert.match(html, /5\.0\.44-0 → 5\.0\.45-0/); assert.ok(!html.includes('Nothing is stopped'));
+  assert.equal(PW.compact(s), 'All 3 running'); assert.match(PW.render(s, true), /↑ 1 update/, 'the collapsed card carries the blue note too'); assert.ok(!PW.render(s, true).includes('Arc Control'), 'but not the names');
   assert.ok(PW.render(PW.summarize(list.slice(1, 3), undefined, offered), false).includes('Nothing is stopped'), 'no update, nothing stopped: the quiet card');
   const two = PW.summarize(list, undefined, { 'arc-control': '5.0.45-0', wetty: '4.3-1' }); assert.equal(two.updates, 2); assert.equal(PW.updateText(two), '↑ 2 updates');
   const stopped = PW.summarize(list, undefined, offered); assert.equal(stopped.tone, 'warn'); assert.equal(stopped.updates, 2); assert.equal(stopped.rows[0].id, 'Tailscale', 'stopped first'); assert.equal(stopped.rows[0].update, '1.60-1');

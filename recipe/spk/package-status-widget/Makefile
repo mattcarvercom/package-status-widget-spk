@@ -1,6 +1,6 @@
 SPK_NAME = package-status-widget
 SPK_VERS = 0.1.0
-SPK_REV = 2
+SPK_REV = 3
 SPK_ICON = src/package-status-widget.png
 
 # Plain files for the DSM desktop (no service, no program): one package for every CPU

@@ -89,17 +89,12 @@
     };
     // the collapsed (half-height) card has room for one line: the headline, and who it is about
     PW.compact = function (s) {
-        var text = s.attention.length ? PW.headline(s) + ": " + s.attention.map(function (r) { return r.name; }).join(", ") : PW.headline(s);
-        var up = PW.updateText(s);
-        return up ? text + " " + up : text;
+        if (!s.attention.length) { return PW.headline(s); }
+        return PW.headline(s) + ": " + s.attention.map(function (r) { return r.name; }).join(", ");
     };
-    // the blue note beside the headline: an update is not a problem, so the status color stays as it is
-    PW.updateText = function (s) {
-        if (!s || !s.updates) { return ""; }
-        var one = s.updateRows.length + s.attention.filter(function (r) { return r.update; }).length === 1 && s.updates === 1;
-        var name = one ? (s.updateRows[0] || s.attention.filter(function (r) { return r.update; })[0]).name : "";
-        return "\u2191 " + (name ? name : s.updates + " updates");
-    };
+    // the blue note beside the headline, the same in the open and the collapsed card (the open card lists which ones): an update
+    // is not a problem, so the status color stays as it is
+    PW.updateText = function (s) { return s && s.updates ? "\u2191 " + s.updates + (s.updates === 1 ? " update" : " updates") : ""; };
     PW.detail = function (r) {
         return r.name + " - " + (r.update && r.kind === "running" ? "update available" : r.label) + (r.muted ? " (muted)" : "") +
             (r.version ? " - " + r.version : "") + (r.update ? " \u2192 " + r.update : "");
@@ -149,7 +144,7 @@
         if (error) { return "<div style=\"" + head + "background:rgba(128,128,128,.14);\"" + OPEN + ">" + esc(error) + "</div>"; }
         if (!s) { return "<div style=\"" + head + "cursor:default;\"></div>"; }
         var t = TONES[s.tone];
-        var text = compact ? PW.compact(s) : PW.headline(s), up = compact ? "" : PW.updateText(s);
+        var text = compact ? PW.compact(s) : PW.headline(s), up = PW.updateText(s);
         var html = "<div style=\"" + head + "background:" + t.bg + ";color:" + t.fg + ";\">" +
             "<span" + OPEN + " style=\"flex:none;width:9px;height:9px;border-radius:50%;background:" + t.dot + ";\"></span>" +
             "<b" + OPEN + " style=\"min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;\">" + esc(text) + "</b>" +
@@ -321,7 +316,7 @@ if (typeof Ext !== "undefined" && Ext.define) {
                 if (this.isDestroyed || !this.rendered) { return; }
                 var PW = window.PackageWidget, tip = "Packages", dot = "";
                 if (s) {
-                    tip += " - " + PW.compact(s);
+                    tip += " - " + PW.compact(s) + (s.updates ? ", " + s.updates + (s.updates === 1 ? " update" : " updates") + " available" : "");
                     dot = "<span style=\"position:absolute;right:2px;bottom:3px;width:9px;height:9px;border-radius:50%;background:" + PW.TONES[s.tone].dot +
                         ";box-shadow:0 0 0 1.5px rgba(0,0,0,.4);\"></span>";
                 }
