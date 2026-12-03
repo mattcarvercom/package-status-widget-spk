@@ -14,7 +14,7 @@ DISPLAY_NAME = Package Status Widget
 DESCRIPTION = A widget for the DSM widget box that tells you when a package is stopped, so a stopped Tailscale or backup package does not go unnoticed. It reads Package Center and, like it, is for administrators.
 HOMEPAGE = https://github.com/mattcarvercom/package-status-widget-spk
 LICENSE = MIT
-CHANGELOG = "Shows package updates offered by Package Center's sources (blue note and a row per package)."
+CHANGELOG = "Initial release."
 
 STARTABLE = no
 
