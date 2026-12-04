@@ -15,12 +15,16 @@ A widget for the DSM widget box (the panel on the right of the desktop) that tel
 
 Add it with the **+** button in the widget box.
 
+![Package Status Widget card](../assets/images/package-status-widget-card.png)
+
 - **Quiet while everything runs:** "All 22 running" in green, and nothing else on the card.
 - **Package updates:** when any of Package Center's sources (Synology's and the ones you added under Package Center > Settings) offers a newer version of an installed package, a blue note ("↑ 1 update", "↑ 2 updates") appears beside the headline, in the collapsed card too, like the Containers widget; the open card lists each package as a row with its installed and offered version. It is a note, not a problem: the status color does not change, and a muted or hidden package is left out. The offers are asked for every 15 minutes, not every minute.
 - **When something stops:** the card turns amber ("1 stopped") or red ("1 with a problem" for a package in any other bad state) and lists only the packages that are not running, with their status.
 - **Collapsed (half-height) card:** one line, such as "1 stopped: Tailscale". Minimized, the taskbar button carries the same colored dot and tooltip.
 - Hover a row for its status and version; click the card to open Package Center.
 - **Settings** (the gear, "Customize Widget"): a table of your packages with a **Mute** and a **Hide** column. Mute is for one you stopped on purpose: it no longer turns the card amber or red and is not counted, but is still listed, dimmed, in the open card. Hide removes the package from the widget entirely. Saved per DSM user.
+
+![Package Status Widget settings](../assets/images/package-status-widget-settings.png)
 
 ## How it works
 
