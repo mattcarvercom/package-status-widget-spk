@@ -1,5 +1,7 @@
 # Package Status Widget
 
+> **Install from the package source:** [mattcarvercom.github.io/packages](https://mattcarvercom.github.io/packages/) has the setup steps and every package, with update notices in Package Center.
+
 A widget for the DSM widget box (the panel on the right of the desktop) that tells you when a package is **stopped**. A stopped package, such as Tailscale or a backup tool, is easy to miss: Package Center shows it only when you go and look.
 
 - **Quiet while everything runs:** "All 22 running" in green, and nothing else on the card.
