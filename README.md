@@ -13,6 +13,23 @@ It reads Package Center's own web API in your signed-in session, once a minute a
 
 Add it with the **+** button in the widget box. Requires DSM 7.2.
 
+## Install
+
+### From Package Center (recommended)
+
+Add the package source once and DSM offers new versions as updates:
+
+1. In DSM open **Package Center > Settings > Package Sources** and choose **Add**.
+2. Name it anything and enter `https://mattcarvercom.github.io/packages/index.json`. It must be the `index.json` address.
+3. In the same Settings window, **Trust level** must allow publishers other than Synology.
+4. Open **Community**, find **Package Status Widget** and choose **Install**. DSM warns that the package is not from Synology; that is expected for every package that is not.
+
+The source also carries the other DSM packages from this account. How it works: [mattcarvercom/packages](https://github.com/mattcarvercom/packages).
+
+### Manual install
+
+Download the `.spk` from [Releases](https://github.com/mattcarvercom/package-status-widget-spk/releases), then Package Center > **Manual Install**.
+
 ## Notes
 
 DSM's widget box is not a documented API, so a DSM update could change it. The widget then shows nothing; it never breaks the desktop.
